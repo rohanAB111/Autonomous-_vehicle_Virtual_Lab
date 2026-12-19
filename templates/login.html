@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:450px; margin: 36px auto; border-top: 5px solid #0B2545;">
+  <h2 style="margin-top:0; color:#0B2545;">AV Engineering Lab Sign In</h2>
+  <p style="color:#475569; font-size:0.9rem;">Sign in with your SAKEC Student, Faculty, or Admin account.</p>
+  <form method="POST">
+    <label>Username</label>
+    <input type="text" name="username" required placeholder="e.g., student1, dr.rohan, admin" />
+    <label>Password</label>
+    <input type="password" name="password" required placeholder="Enter password" />
+    <button type="submit" class="btn" style="width:100%;">Enter Gamified Lab</button>
+  </form>
+  <p style="font-size:0.78rem; color:#64748B; margin-top:16px; text-align:center;">
+    Database Mode: <strong>{{ db_mode }}</strong>
+  </p>
+</div>
+{% endblock %}

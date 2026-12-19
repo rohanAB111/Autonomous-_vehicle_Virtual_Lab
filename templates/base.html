@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SAKEC Autonomous Vehicles Gamified Lab{% endblock %}</title>
+  <style>
+    :root { --navy: #0B2545; --gold: #D4A017; --cyan: #0EA5E9; --bg: #F4F7FB; --card: #FFFFFF; --text: #1E293B; --green: #16A34A; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+    header { background: var(--navy); color: #fff; padding: 14px 28px; border-bottom: 4px solid var(--gold); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 1.15rem; letter-spacing: 0.3px; }
+    .brand small { color: #CBD5E1; font-size: 0.82rem; }
+    nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+    nav a { color: #fff; text-decoration: none; font-weight: 600; font-size: 0.88rem; padding: 6px 12px; border-radius: 6px; background: rgba(255,255,255,0.08); }
+    nav a:hover { background: rgba(255,255,255,0.2); }
+    main { flex: 1; max-width: 1180px; width: 100%; margin: 24px auto; padding: 0 20px; }
+    .card { background: var(--card); border-radius: 12px; padding: 22px; box-shadow: 0 4px 14px rgba(11,37,69,0.08); margin-bottom: 20px; }
+    .btn { background: var(--navy); color: #fff; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 600; text-decoration: none; display: inline-block; font-size: 0.9rem; }
+    .btn:hover { background: #143A6B; }
+    .btn-cyan { background: var(--cyan); }
+    .btn-cyan:hover { background: #0284C7; }
+    .btn-green { background: var(--green); }
+    .alert { padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-weight: 500; }
+    .alert-danger { background: #FEE2E2; color: #991B1B; }
+    .alert-success { background: #DCFCE7; color: #166534; }
+    .alert-warning { background: #FEF3C7; color: #92400E; }
+    footer { background: var(--navy); color: #CBD5E1; text-align: center; padding: 14px; font-size: 0.85rem; margin-top: auto; }
+    footer strong { color: var(--gold); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 18px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid #E2E8F0; }
+    th { background: #F8FAFC; color: var(--navy); }
+    input[type="text"], input[type="password"], input[type="file"], select, textarea { width: 100%; padding: 10px; border: 1px solid #CBD5E1; border-radius: 8px; margin-top: 6px; margin-bottom: 14px; }
+    .sim-box { background: #0F172A; color: #E2E8F0; padding: 20px; border-radius: 12px; }
+    .sim-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; }
+    .badge-ok { background: #DCFCE7; color: #166534; }
+    .badge-pend { background: #E2E8F0; color: #475569; }
+    canvas { max-width: 100%; border-radius: 8px; background: #020617; display: block; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Shah &amp; Anchor Kutchhi Engineering College (SAKEC)</h1>
+      <small>Autonomous Vehicles — Interactive Gamified Learning Platform (Final Year BE, Mumbai University)</small>
+    </div>
+    {% if session.get('username') %}
+    <nav>
+      <span style="font-size:0.85rem; color:#FDE68A;">{{ session.get('full_name') }} ({{ session.get('role')|upper }})</span>
+      <a href="{{ url_for('student_dashboard') }}">Missions</a>
+      {% if session.get('role') in ['faculty', 'admin'] %}
+        <a href="{{ url_for('faculty_dashboard') }}">Faculty Analytics</a>
+      {% endif %}
+      {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('admin_dashboard') }}">Admin</a>
+      {% endif %}
+      <a href="{{ url_for('logout') }}" style="background:#DC2626;">Logout</a>
+    </nav>
+    {% endif %}
+  </header>
+
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>
+    Shah &amp; Anchor Kutchhi Engineering College, Chembur, Mumbai &nbsp;|&nbsp;
+    <strong>Developed by Dr. Rohan Borgalli</strong>
+  </footer>
+
+  <script>
+    async function claimMissionXP(moduleId, metricText, statusElemId) {
+      try {
+        const res = await fetch('/api/complete_mission', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ module_id: moduleId, metric: metricText })
+        });
+        const data = await res.json();
+        const el = document.getElementById(statusElemId);
+        if (el && data.ok) {
+          el.innerHTML = data.xp_gain > 0
+            ? `<span style="color:#4ADE80;font-weight:700;">Mission Verified! +${data.xp_gain} XP Awarded (Total: ${data.total_xp} XP)</span>`
+            : `<span style="color:#38BDF8;font-weight:700;">Mission Completed! (Already claimed XP — Total: ${data.total_xp} XP)</span>`;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  </script>
+</body>
+</html>
