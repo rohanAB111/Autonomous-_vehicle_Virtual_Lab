@@ -1,0 +1,107 @@
+<div class="sim-box">
+  <h3 style="margin:0 0 6px; color:#38BDF8;">Mission 2: Multi-Sensor Fusion &amp; Weather Degradation Lab</h3>
+  <p style="margin:0 0 12px; font-size:0.88rem; color:#CBD5E1;">Toggle Camera, LiDAR, mmWave Radar, and Kalman Fusion across weather conditions. Achieve <strong>&ge;90% Fusion Confidence in Heavy Rain/Fog</strong> to complete the mission (+50 XP).</p>
+  <canvas id="m2Canvas" width="760" height="250"></canvas>
+  <div class="sim-controls">
+    <label style="color:#E2E8F0;"><input type="checkbox" id="sCam" checked /> RGB/Stereo Camera</label>
+    <label style="color:#E2E8F0;"><input type="checkbox" id="sLidar" checked /> 3D LiDAR</label>
+    <label style="color:#E2E8F0;"><input type="checkbox" id="sRadar" /> mmWave Radar</label>
+    <label style="color:#FDE68A; font-weight:700;"><input type="checkbox" id="sFusion" /> Enable Kalman Fusion</label>
+    <select id="m2Weather" style="width:auto; margin:0; padding:6px 10px;">
+      <option value="clear">Weather: Clear Day</option>
+      <option value="rain">Weather: Mumbai Monsoon Rain</option>
+      <option value="fog">Weather: Dense Fog</option>
+      <option value="night">Weather: Pitch Dark Night</option>
+    </select>
+  </div>
+  <p id="m2Status" style="margin-top:10px; font-size:0.9rem;"></p>
+</div>
+<script>
+(function(){
+  const ctx = document.getElementById('m2Canvas').getContext('2d');
+  let t = 0, claimed = false;
+  function getConf(sensor, weather) {
+    const table = {
+      cam:   { clear: 0.94, rain: 0.48, fog: 0.30, night: 0.25 },
+      lidar: { clear: 0.96, rain: 0.62, fog: 0.45, night: 0.95 },
+      radar: { clear: 0.85, rain: 0.92, fog: 0.93, night: 0.94 }
+    };
+    return table[sensor][weather];
+  }
+  function draw() {
+    t += 0.03;
+    const cam = document.getElementById('sCam').checked;
+    const lidar = document.getElementById('sLidar').checked;
+    const radar = document.getElementById('sRadar').checked;
+    const fusion = document.getElementById('sFusion').checked;
+    const weather = document.getElementById('m2Weather').value;
+
+    ctx.fillStyle = weather === 'night' ? '#020617' : (weather === 'fog' ? '#334155' : '#0F172A');
+    ctx.fillRect(0, 0, 760, 250);
+
+    // Ego AV
+    const avX = 120, avY = 125;
+    // Target obstacle moving
+    const obsX = 520 + Math.sin(t) * 60, obsY = 125 + Math.cos(t * 0.7) * 35;
+
+    // Draw Sensor Cones
+    if (cam) {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.beginPath(); ctx.moveTo(avX+25, avY); ctx.lineTo(avX+360, avY-85); ctx.lineTo(avX+360, avY+85); ctx.closePath(); ctx.fill();
+    }
+    if (lidar) {
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.35)';
+      for (let a = -0.5; a <= 0.5; a += 0.08) {
+        ctx.beginPath(); ctx.moveTo(avX+10, avY); ctx.lineTo(avX+10 + Math.cos(a)*460, avY + Math.sin(a)*460); ctx.stroke();
+      }
+    }
+    if (radar) {
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.16)';
+      ctx.beginPath(); ctx.moveTo(avX+25, avY); ctx.lineTo(avX+580, avY-55); ctx.lineTo(avX+580, avY+55); ctx.closePath(); ctx.fill();
+    }
+
+    // Rain particles
+    if (weather === 'rain') {
+      ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+      for (let i=0;i<35;i++) {
+        const rx = (i*37 + t*180) % 760, ry = (i*53 + t*240) % 250;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx-4, ry+10); ctx.stroke();
+      }
+    }
+
+    // Draw Ego AV & Target
+    ctx.fillStyle = '#0EA5E9'; ctx.fillRect(avX-25, avY-16, 50, 32);
+    ctx.fillStyle = '#EF4444'; ctx.fillRect(obsX-18, obsY-14, 36, 28);
+
+    // Compute combined confidence
+    let active = [];
+    if (cam) active.push(getConf('cam', weather));
+    if (lidar) active.push(getConf('lidar', weather));
+    if (radar) active.push(getConf('radar', weather));
+
+    let conf = 0;
+    if (active.length > 0) {
+      if (fusion) {
+        // Probabilistic noisy-OR fusion: 1 - prod(1 - p_i)
+        let miss = 1.0;
+        active.forEach(p => miss *= (1 - p));
+        conf = Math.min(0.99, 1 - miss);
+      } else {
+        conf = active.reduce((a,b)=>a+b, 0) / active.length;
+      }
+    }
+    const pct = Math.round(conf * 100);
+    ctx.fillStyle = '#F8FAFC'; ctx.font = '14px monospace';
+    ctx.fillText(`WEATHER: ${weather.toUpperCase()} | FUSION: ${fusion ? 'KALMAN ON' : 'OFF'} | DETECTION CONFIDENCE: ${pct}%`, 16, 26);
+
+    if ((weather === 'rain' || weather === 'fog') && fusion && radar && pct >= 90 && !claimed) {
+      claimed = true;
+      claimMissionXP(2, `Fusion ${pct}% in ${weather}`, 'm2Status');
+    } else if (!claimed) {
+      document.getElementById('m2Status').innerHTML = `Current Confidence: <strong>${pct}%</strong> — Try enabling <strong>mmWave Radar + Kalman Fusion</strong> in <strong>Rain or Fog</strong>!`;
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+</script>
