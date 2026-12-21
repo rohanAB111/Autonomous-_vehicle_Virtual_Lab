@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .stage-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 16px 0 4px; }
+  .stage-btn { background: #F1F5F9; border: 2px solid #CBD5E1; border-radius: 10px; padding: 12px 14px; text-align: left; color: #0B2545; font-size: 0.86rem; font-weight: 700; cursor: pointer; transition: 0.2s; width: 100%; }
+  .stage-btn:hover { border-color: #0EA5E9; background: #E0F2FE; }
+  .stage-btn.active { background: #0B2545; color: #FFFFFF; border-color: #D4A017; box-shadow: 0 4px 12px rgba(11,37,69,0.22); }
+  .stage-btn small { display: block; color: #64748B; font-weight: 500; margin-top: 3px; font-size: 0.78rem; }
+  .stage-btn.active small { color: #FDE68A; }
+  .stage-panel { display: none; }
+  .stage-panel.active { display: block; }
+  .stage-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid #E2E8F0; flex-wrap: wrap; gap: 10px; }
+  .theory-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 14px; }
+  .concept-box { background: #F8FAFC; border-left: 4px solid #0EA5E9; padding: 12px 14px; border-radius: 8px; }
+  .concept-box h4 { margin: 0 0 6px; color: #0B2545; font-size: 0.94rem; }
+  .concept-box p { margin: 0; font-size: 0.86rem; color: #334155; line-height: 1.5; }
+  .formula-box { background: #0B2545; color: #FDE68A; padding: 12px 16px; border-radius: 8px; font-family: monospace; font-size: 0.88rem; margin-top: 14px; line-height: 1.7; }
+  .colab-card { border-left: 6px solid #F9AB00; }
+  .btn-colab { background: #F9AB00; color: #0B2545; font-weight: 800; }
+  .btn-colab:hover { background: #E09600; }
+</style>
+
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+    <div>
+      <small style="color:#0EA5E9; font-weight:700;">MODULE {{ module.module_id }} — FINAL YEAR B.TECH (EXTC) GAMIFIED MISSION</small>
+      <h2 style="margin:4px 0 2px; color:#0B2545;">{{ module.title }}</h2>
+      {% if content and content.co %}
+        <small style="color:#475569; font-weight:600;">{{ content.co }}</small>
+      {% endif %}
+    </div>
+    <a class="btn" href="{{ url_for('student_dashboard') }}">&larr; All Modules</a>
+  </div>
+
+  <!-- Interactive 4-Stage Clickable Switcher -->
+  <div class="stage-bar" role="tablist">
+    <button type="button" class="stage-btn" id="tab-btn-1" onclick="switchStage(1)">
+      Stage 1: Engineering Theory
+      <small>Architecture, Math &amp; Standards</small>
+    </button>
+    <button type="button" class="stage-btn" id="tab-btn-2" onclick="switchStage(2)">
+      Stage 2: Interactive Simulator
+      <small>Hands-On Engineering Lab (+50 XP)</small>
+    </button>
+    <button type="button" class="stage-btn" id="tab-btn-3" onclick="switchStage(3)">
+      Stage 3: Google Colab Lab
+      <small>Guided Python Code &amp; Inputs</small>
+    </button>
+    <button type="button" class="stage-btn" id="tab-btn-4" onclick="switchStage(4)">
+      Stage 4: Quiz &amp; Reflection
+      <small>5 Shuffled MCQs (+180 XP)</small>
+    </button>
+  </div>
+</div>
+
+<!-- ==================== STAGE 1: ENGINEERING THEORY ==================== -->
+<div class="card stage-panel" id="stage-panel-1" style="border-top: 4px solid #0B2545;">
+  <small style="color:#0EA5E9; font-weight:700;">STAGE 1 OF 4 — FINAL YEAR B.TECH (EXTC) BRIEFING</small>
+  <h3 style="margin:4px 0 10px; color:#0B2545;">Detailed Engineering Theory &amp; Architecture</h3>
+  {% if content %}
+    <p style="font-size:0.94rem; color:#1E293B; line-height:1.65;">{{ content.overview }}</p>
+    <div class="theory-grid">
+      {% for title, desc in content.concepts %}
+        <div class="concept-box">
+          <h4>{{ title }}</h4>
+          <p>{{ desc }}</p>
+        </div>
+      {% endfor %}
+    </div>
+    {% if content.formulas %}
+      <div class="formula-box">
+        <div style="color:#38BDF8; font-weight:700; margin-bottom:4px;">KEY ENGINEERING FORMULATIONS:</div>
+        {% for f in content.formulas %}
+          <div>&bull; {{ f }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% else %}
+    <p>Engineering theory briefing for Module {{ module.module_id }}.</p>
+  {% endif %}
+  <div class="stage-nav">
+    <span></span>
+    <button type="button" class="btn btn-cyan" onclick="switchStage(2)">Proceed to Stage 2: Interactive Simulator &rarr;</button>
+  </div>
+</div>
+
+<!-- ==================== STAGE 2: INTERACTIVE SIMULATOR ==================== -->
+<div class="card stage-panel" id="stage-panel-2" style="border-top: 4px solid #0EA5E9;">
+  <small style="color:#0EA5E9; font-weight:700;">STAGE 2 OF 4 — INTERACTIVE MISSION</small>
+  <h3 style="margin:4px 0 12px; color:#0B2545;">Engineering Simulation Arena (+50 XP)</h3>
+  {% include sim_template %}
+  <div class="stage-nav">
+    <button type="button" class="btn" onclick="switchStage(1)">&larr; Back to Stage 1: Theory</button>
+    <button type="button" class="btn btn-cyan" onclick="switchStage(3)">Proceed to Stage 3: Google Colab Lab &rarr;</button>
+  </div>
+</div>
+
+<!-- ==================== STAGE 3: GOOGLE COLAB LAB ==================== -->
+<div class="card colab-card stage-panel" id="stage-panel-3">
+  <small style="color:#B45309; font-weight:700;">STAGE 3 OF 4 — HANDS-ON PYTHON CODING LAB</small>
+  <h3 style="margin:4px 0 8px; color:#0B2545;">
+    Google Colab Interactive Lab: <code>{{ content.notebook_file if content else 'Module_Lab.ipynb' }}</code>
+  </h3>
+  <p style="font-size:0.92rem; color:#334155; margin-bottom:12px;">
+    Follow the guided instructions below to execute Python engineering code, test your own interactive parameter inputs, and visualize results in Google Colab.
+  </p>
+  {% if content and content.colab_steps %}
+    <ol style="font-size:0.92rem; color:#1E293B; line-height:1.7; padding-left:20px; margin-bottom:16px;">
+      {% for step in content.colab_steps %}
+        <li>{{ step }}</li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+  <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center;">
+    <a class="btn btn-colab" href="{{ colab_url }}" target="_blank" rel="noopener">Open in Google Colab &nearr;</a>
+    <a class="btn btn-cyan" href="{{ url_for('download_notebook', module_id=module.module_id) }}">Download Guided .ipynb Notebook</a>
+  </div>
+  {% if not has_github_repo %}
+    <p style="font-size:0.8rem; color:#64748B; margin-top:12px;">
+      <strong>Faculty Tip:</strong> Set <code>GITHUB_REPO</code> in Render Environment Variables (e.g., <code>username/repo-name</code>) so "Open in Google Colab" opens this notebook directly in one click. Students can also download the <code>.ipynb</code> file above and upload it to Colab anytime.
+    </p>
+  {% endif %}
+  <div class="stage-nav">
+    <button type="button" class="btn" onclick="switchStage(2)">&larr; Back to Stage 2: Simulator</button>
+    <button type="button" class="btn btn-cyan" onclick="switchStage(4)">Proceed to Stage 4: Quiz &amp; Reflection &rarr;</button>
+  </div>
+</div>
+
+<!-- ==================== STAGE 4: 5-MCQ QUIZ & REFLECTION ==================== -->
+<div class="stage-panel" id="stage-panel-4">
+  <div class="card" style="border-top: 4px solid #16A34A;">
+    <small style="color:#16A34A; font-weight:700;">STAGE 4 OF 4 — MODULE ASSESSMENT</small>
+    <h3 style="margin:4px 0 12px; color:#0B2545;">Module {{ module.module_id }} Quiz (5 Shuffled MCQs — No Pre-selection)</h3>
+    {% if quiz_result %}
+      <div class="alert {{ 'alert-success' if quiz_result.passed else 'alert-warning' }}">
+        Score: <strong>{{ quiz_result.score }} / {{ quiz_result.total }}</strong>
+        ({{ 'PASSED' if quiz_result.passed else 'Try again (need 3/5)' }}) — Earned <strong>+{{ quiz_result.xp_gain }} XP</strong>
+      </div>
+      {% for d in quiz_result.details %}
+        <div style="padding:10px; border-bottom:1px solid #E2E8F0;">
+          <strong>{{ loop.index }}. {{ d.question }}</strong><br/>
+          Your answer: <span style="color:{{ '#16A34A' if d.is_correct else '#DC2626' }}; font-weight:600;">{{ d.chosen }}</span>
+          {% if not d.is_correct %}<br/>Correct answer: <strong>{{ d.correct }}</strong>{% endif %}
+        </div>
+      {% endfor %}
+      <p style="margin-top:14px;"><a class="btn" href="{{ url_for('module_view', module_id=module.module_id) }}">Retake with Fresh Shuffled Options</a></p>
+    {% elif quiz %}
+      <form method="POST">
+        <input type="hidden" name="action" value="submit_quiz" />
+        {% for q in quiz %}
+          <div style="margin-bottom:18px; padding-bottom:12px; border-bottom:1px solid #E2E8F0;">
+            <p style="font-weight:600; margin-bottom:8px;">{{ loop.index }}. {{ q.question }}</p>
+            {% for opt in q.options %}
+              <label style="display:flex; align-items:flex-start; gap:10px; margin:7px 0; cursor:pointer;">
+                <input type="radio" name="q_{{ q.id }}" value="{{ loop.index0 }}" required style="width:auto; margin-top:4px;" />
+                <span>{{ opt }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn">Submit Quiz Answers</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0; color:#0B2545;">Learning Reflection (+30 XP)</h3>
+    <form method="POST">
+      <input type="hidden" name="action" value="submit_reflection" />
+      <label>1. Key Technical Takeaway from Module {{ module.module_id }} (Theory + Simulator + Colab) *</label>
+      <textarea name="key_takeaway" rows="2" required placeholder="What core AV engineering concept or Colab insight did you master?"></textarea>
+      <label>2. Real-World Autonomous Vehicle Engineering Trade-off *</label>
+      <textarea name="engineering_tradeoff" rows="2" required placeholder="e.g., sensor cost vs. redundancy, latency vs. accuracy..."></textarea>
+      <label>3. Remaining Question for Dr. Rohan Borgalli (Optional)</label>
+      <textarea name="remaining_doubt" rows="2" placeholder="Any concept you would like discussed in class..."></textarea>
+      <button type="submit" class="btn btn-cyan">Save Learning Reflection</button>
+    </form>
+    <div class="stage-nav">
+      <button type="button" class="btn" onclick="switchStage(3)">&larr; Back to Stage 3: Google Colab Lab</button>
+      <a class="btn" href="{{ url_for('student_dashboard') }}">Return to All Modules</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  function switchStage(num) {
+    for (let i = 1; i <= 4; i++) {
+      const btn = document.getElementById('tab-btn-' + i);
+      const panel = document.getElementById('stage-panel-' + i);
+      if (btn) btn.classList.toggle('active', i === num);
+      if (panel) panel.classList.toggle('active', i === num);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  // Open Stage 4 automatically after quiz submission; otherwise start cleanly on Stage 1
+  document.addEventListener('DOMContentLoaded', function() {
+    const initialStage = {{ 4 if quiz_result else 1 }};
+    switchStage(initialStage);
+  });
+</script>
+{% endblock %}

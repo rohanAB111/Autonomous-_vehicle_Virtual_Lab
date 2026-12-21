@@ -1,0 +1,80 @@
+<div class="sim-box">
+  <h3 style="margin:0 0 6px; color:#38BDF8;">Mission 5: Live PID Steering &amp; Lane-Keeping Control Arena</h3>
+  <p style="margin:0 0 12px; font-size:0.88rem; color:#CBD5E1;">Tune <strong>Kp (Proportional)</strong> and <strong>Kd (Derivative)</strong> so the Autonomous Vehicle tracks the curved road centerline with <strong>Average Cross-Track Error &lt; 12 px</strong> across the track (+50 XP).</p>
+  <canvas id="m5Canvas" width="760" height="220"></canvas>
+  <div class="sim-controls">
+    <label style="color:#E2E8F0;">Kp: <strong id="m5KpVal">0.08</strong>
+      <input type="range" id="m5Kp" min="0.01" max="0.35" step="0.01" value="0.08" />
+    </label>
+    <label style="color:#E2E8F0;">Kd: <strong id="m5KdVal">0.15</strong>
+      <input type="range" id="m5Kd" min="0.00" max="0.80" step="0.05" value="0.15" />
+    </label>
+    <button class="btn btn-cyan" onclick="m5Run()">Run PID Test Lap</button>
+  </div>
+  <p id="m5Status" style="margin-top:10px; font-size:0.9rem;"></p>
+</div>
+<script>
+(function(){
+  const ctx = document.getElementById('m5Canvas').getContext('2d');
+  let x = 20, y = 110, vy = 0, prevErr = 0, running = false, errSum = 0, steps = 0, trail = [];
+  function targetY(px) { return 110 + Math.sin(px * 0.014) * 52; }
+  function drawScene() {
+    ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, 760, 220);
+    // Road centerline
+    ctx.strokeStyle = '#FACC15'; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    for (let px = 0; px <= 760; px += 8) {
+      const ty = targetY(px);
+      if (px === 0) ctx.moveTo(px, ty); else ctx.lineTo(px, ty);
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+    // Trail
+    if (trail.length > 1) {
+      ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      trail.forEach((p, i) => i === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
+      ctx.stroke();
+    }
+    // AV
+    ctx.fillStyle = '#4ADE80'; ctx.fillRect(x-12, y-8, 24, 16);
+    const avgErr = steps > 0 ? (errSum / steps).toFixed(1) : '0.0';
+    ctx.fillStyle = '#F8FAFC'; ctx.font = '13px monospace';
+    ctx.fillText(`AVG CROSS-TRACK ERROR (CTE): ${avgErr} px  |  TARGET: < 12.0 px`, 16, 22);
+  }
+  function step() {
+    if (!running) return;
+    const kp = parseFloat(document.getElementById('m5Kp').value);
+    const kd = parseFloat(document.getElementById('m5Kd').value);
+    const err = targetY(x) - y;
+    const deriv = err - prevErr;
+    prevErr = err;
+    const steer = kp * err + kd * deriv;
+    vy = vy * 0.72 + steer;
+    y += vy;
+    x += 4;
+    errSum += Math.abs(err);
+    steps++;
+    trail.push([x, y]);
+    drawScene();
+    if (x < 740) {
+      requestAnimationFrame(step);
+    } else {
+      running = false;
+      const avgErr = errSum / steps;
+      if (avgErr < 12.0) {
+        claimMissionXP(5, `PID Avg CTE ${avgErr.toFixed(1)}px`, 'm5Status');
+      } else {
+        document.getElementById('m5Status').innerHTML = `<span style="color:#F87171;">Avg CTE was ${avgErr.toFixed(1)} px (too high). Increase Kp and add Kd damping!</span>`;
+      }
+    }
+  }
+  window.m5Run = function() {
+    x = 20; y = targetY(20) + 28; vy = 0; prevErr = 0; errSum = 0; steps = 0; trail = [[x,y]];
+    running = true;
+    step();
+  };
+  document.getElementById('m5Kp').addEventListener('input', e => document.getElementById('m5KpVal').textContent = parseFloat(e.target.value).toFixed(2));
+  document.getElementById('m5Kd').addEventListener('input', e => document.getElementById('m5KdVal').textContent = parseFloat(e.target.value).toFixed(2));
+  drawScene();
+})();
+</script>

@@ -3,11 +3,12 @@ import io
 import os
 import traceback
 from functools import wraps
-from flask import Flask, render_template, request, redirect, url_for, session, flash, Response, jsonify
+from flask import Flask, render_template, request, redirect, url_for, session, flash, Response, jsonify, send_from_directory
 from dotenv import load_dotenv
 
 import db
 import quiz_engine
+import module_content
 
 load_dotenv()
 
@@ -133,6 +134,17 @@ def api_complete_mission():
     return jsonify({"ok": True, "xp_gain": xp_gain, "total_xp": user["xp"] if user else 0})
 
 
+@app.route("/download_notebook/<int:module_id>")
+@login_required(roles=["student", "faculty", "admin"])
+def download_notebook(module_id):
+    content = module_content.MODULE_CONTENT.get(module_id)
+    if not content:
+        flash("Notebook not found.", "danger")
+        return redirect(url_for("student_dashboard"))
+    nb_dir = os.path.join(app.root_path, "colab_notebooks")
+    return send_from_directory(nb_dir, content["notebook_file"], as_attachment=True)
+
+
 @app.route("/module/<int:module_id>", methods=["GET", "POST"])
 @login_required(roles=["student", "faculty", "admin"])
 def module_view(module_id):
@@ -189,9 +201,20 @@ def module_view(module_id):
 
         hydrated_quiz = quiz_engine.hydrate_quiz(module_id, session.get(quiz_session_key, []))
 
+        m_content = module_content.MODULE_CONTENT.get(module_id, {})
+        github_repo = os.environ.get("GITHUB_REPO", "").strip().strip("/")
+        nb_file = m_content.get("notebook_file", "")
+        if github_repo and nb_file:
+            colab_url = f"https://colab.research.google.com/github/{github_repo}/blob/main/colab_notebooks/{nb_file}"
+        else:
+            colab_url = "https://colab.research.google.com/#create=true"
+
         return render_template(
             "module_view.html",
             module=module,
+            content=m_content,
+            colab_url=colab_url,
+            has_github_repo=bool(github_repo),
             quiz=hydrated_quiz,
             quiz_result=quiz_result,
             sim_template=f"simulators/mod{module_id}.html",

@@ -1,0 +1,52 @@
+<div class="sim-box">
+  <h3 style="margin:0 0 6px; color:#38BDF8;">Mission 6: DragonFly Real-Time Latency Budget &amp; Edge YOLO Optimizer</h3>
+  <p style="margin:0 0 12px; font-size:0.88rem; color:#CBD5E1;">Configure the Autonomous Vehicle / Space Rover compute pipeline so total end-to-end latency stays <strong>&le; 100 ms</strong> while maintaining <strong>&ge; 88% Perception Accuracy</strong> (+50 XP).</p>
+  <div class="grid" style="margin-top:10px;">
+    <div style="background:#1E293B; padding:14px; border-radius:8px;">
+      <label style="color:#E2E8F0;">YOLO Model &amp; Precision</label>
+      <select id="m6Yolo">
+        <option value="85,95">YOLOv8-Large FP32 (85 ms, 95% acc)</option>
+        <option value="32,91">YOLOv8-Medium FP16 TensorRT (32 ms, 91% acc)</option>
+        <option value="14,76">YOLOv8-Nano INT8 (14 ms, 76% acc)</option>
+      </select>
+      <label style="color:#E2E8F0;">Localization Pipeline</label>
+      <select id="m6Loc">
+        <option value="45,94">Dense 3D Point-Cloud SLAM (45 ms)</option>
+        <option value="22,92">Keyframe LiDAR + IMU Fusion (22 ms)</option>
+      </select>
+      <label style="color:#E2E8F0;">Motion Planner</label>
+      <select id="m6Plan">
+        <option value="38,93">Full Lattice + MPC (38 ms)</option>
+        <option value="20,91">Hybrid A* + Stanley Control (20 ms)</option>
+      </select>
+      <button class="btn btn-cyan" onclick="m6Evaluate()">Verify DragonFly Pipeline</button>
+    </div>
+    <div style="background:#020617; padding:16px; border-radius:8px; display:flex; flex-direction:column; justify-content:center;">
+      <div id="m6Metrics" style="font-family:monospace; font-size:1rem; line-height:1.8;">
+        Total Latency: <strong>-- ms</strong> (Limit: &le; 100 ms)<br/>
+        Effective FPS: <strong>-- FPS</strong><br/>
+        Perception Accuracy: <strong>-- %</strong> (Min: &ge; 88%)
+      </div>
+      <p id="m6Status" style="margin-top:12px; font-size:0.9rem;"></p>
+    </div>
+  </div>
+</div>
+<script>
+window.m6Evaluate = function() {
+  const [yLat, yAcc] = document.getElementById('m6Yolo').value.split(',').map(Number);
+  const [lLat] = document.getElementById('m6Loc').value.split(',').map(Number);
+  const [pLat] = document.getElementById('m6Plan').value.split(',').map(Number);
+  const totalLat = yLat + lLat + pLat;
+  const fps = (1000 / totalLat).toFixed(1);
+  document.getElementById('m6Metrics').innerHTML =
+    `Total Latency: <strong style="color:${totalLat<=100?'#4ADE80':'#F87171'};">${totalLat} ms</strong> (Limit: &le; 100 ms)<br/>` +
+    `Effective Throughput: <strong>${fps} FPS</strong><br/>` +
+    `Perception Accuracy: <strong style="color:${yAcc>=88?'#4ADE80':'#F87171'};">${yAcc}%</strong> (Min: &ge; 88%)`;
+
+  if (totalLat <= 100 && yAcc >= 88) {
+    claimMissionXP(6, `DragonFly ${totalLat}ms / ${yAcc}%`, 'm6Status');
+  } else {
+    document.getElementById('m6Status').innerHTML = `<span style="color:#F87171;">Budget failed! Optimize model precision (FP16 TensorRT) and keyframe SLAM to stay &le;100 ms with &ge;88% accuracy.</span>`;
+  }
+};
+</script>
