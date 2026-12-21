@@ -1,0 +1,70 @@
+<div class="sim-box">
+  <h3 style="margin:0 0 6px; color:#38BDF8;">Mission 4: YOLO Object Detection (Confidence &amp; NMS IoU Tuner)</h3>
+  <p style="margin:0 0 12px; font-size:0.88rem; color:#CBD5E1;">Tune the <strong>Confidence Threshold</strong> and <strong>NMS IoU Threshold</strong> so the perception stack outputs <strong>exactly 3 clean detections</strong> (1 Car, 1 Pedestrian, 1 Cyclist) with zero false positives or duplicate boxes (+50 XP).</p>
+  <canvas id="m4Canvas" width="760" height="230"></canvas>
+  <div class="sim-controls">
+    <label style="color:#E2E8F0;">Confidence Threshold: <strong id="m4ConfVal">0.20</strong>
+      <input type="range" id="m4Conf" min="0.10" max="0.95" step="0.05" value="0.20" />
+    </label>
+    <label style="color:#E2E8F0;">NMS IoU Threshold: <strong id="m4IouVal">0.90</strong>
+      <input type="range" id="m4Iou" min="0.20" max="0.95" step="0.05" value="0.90" />
+    </label>
+  </div>
+  <p id="m4Status" style="margin-top:10px; font-size:0.9rem;"></p>
+</div>
+<script>
+(function(){
+  const ctx = document.getElementById('m4Canvas').getContext('2d');
+  const rawBoxes = [
+    { cls: "Car", x: 110, y: 80, w: 150, h: 85, conf: 0.92, color: "#38BDF8" },
+    { cls: "Car", x: 122, y: 86, w: 145, h: 82, conf: 0.74, color: "#38BDF8" }, // duplicate
+    { cls: "Pedestrian", x: 380, y: 75, w: 52, h: 105, conf: 0.88, color: "#4ADE80" },
+    { cls: "Pedestrian", x: 388, y: 80, w: 50, h: 100, conf: 0.65, color: "#4ADE80" }, // duplicate
+    { cls: "Cyclist", x: 540, y: 82, w: 80, h: 95, conf: 0.84, color: "#FACC15" },
+    { cls: "Ghost/Noise", x: 290, y: 40, w: 60, h: 45, conf: 0.35, color: "#F87171" }, // false positive
+    { cls: "Shadow", x: 645, y: 125, w: 70, h: 40, conf: 0.28, color: "#F87171" } // false positive
+  ];
+  let claimed = false;
+  function iou(a, b) {
+    const x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y);
+    const x2 = Math.min(a.x+a.w, b.x+b.w), y2 = Math.min(a.y+a.h, b.y+b.h);
+    const inter = Math.max(0, x2-x1) * Math.max(0, y2-y1);
+    const union = a.w*a.h + b.w*b.h - inter;
+    return union > 0 ? inter / union : 0;
+  }
+  function update() {
+    const confT = parseFloat(document.getElementById('m4Conf').value);
+    const iouT = parseFloat(document.getElementById('m4Iou').value);
+    document.getElementById('m4ConfVal').textContent = confT.toFixed(2);
+    document.getElementById('m4IouVal').textContent = iouT.toFixed(2);
+
+    const filtered = rawBoxes.filter(b => b.conf >= confT).sort((a,b) => b.conf - a.conf);
+    const kept = [];
+    for (const b of filtered) {
+      if (!kept.some(k => k.cls === b.cls && iou(k, b) > iouT)) kept.push(b);
+    }
+
+    ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, 760, 230);
+    ctx.fillStyle = '#1E293B'; ctx.fillRect(0, 145, 760, 85);
+    kept.forEach(b => {
+      ctx.strokeStyle = b.color; ctx.lineWidth = 3;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = b.color; ctx.font = '12px monospace';
+      ctx.fillText(`${b.cls} ${(b.conf*100).toFixed(0)}%`, b.x, b.y - 6);
+    });
+    ctx.fillStyle = '#F8FAFC'; ctx.font = '14px monospace';
+    ctx.fillText(`ACTIVE DETECTIONS: ${kept.length}  (TARGET: 3 CLEAN OBJECTS)`, 16, 24);
+
+    const clean = kept.length === 3 && kept.every(b => ["Car","Pedestrian","Cyclist"].includes(b.cls));
+    if (clean && !claimed) {
+      claimed = true;
+      claimMissionXP(4, `YOLO Conf=${confT.toFixed(2)} NMS=${iouT.toFixed(2)}`, 'm4Status');
+    } else if (!claimed) {
+      document.getElementById('m4Status').innerHTML = `Currently showing <strong>${kept.length} boxes</strong>. Raise Confidence above 0.40 and lower NMS IoU below 0.65!`;
+    }
+  }
+  document.getElementById('m4Conf').addEventListener('input', update);
+  document.getElementById('m4Iou').addEventListener('input', update);
+  update();
+})();
+</script>
