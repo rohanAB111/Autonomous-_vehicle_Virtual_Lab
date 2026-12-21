@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:480px; margin: 28px auto; border-top: 5px solid #0EA5E9;">
+  <h2 style="margin-top:0; color:#0B2545;">Create B.Tech Student Account</h2>
+  <p style="color:#475569; font-size:0.88rem;">Register to access all 6 Autonomous Vehicles Gamified Missions, Quizzes, and Reflections.</p>
+  <form method="POST">
+    <label>Full Name *</label>
+    <input type="text" name="full_name" required placeholder="e.g., Aarav Sharma" />
+    <label>Username (for login) *</label>
+    <input type="text" name="username" required placeholder="e.g., aarav.sharma or roll number" />
+    <label>Roll No / PRN *</label>
+    <input type="text" name="roll_no" required placeholder="e.g., BTECH-EXTC-42" />
+    <label>Department</label>
+    <input type="text" name="department" value="EXTC (B.Tech)" readonly />
+    <label>Password (min 6 characters) *</label>
+    <input type="password" name="password" required minlength="6" placeholder="Create password" />
+    <label>Confirm Password *</label>
+    <input type="password" name="confirm_password" required minlength="6" placeholder="Re-enter password" />
+    <button type="submit" class="btn btn-cyan" style="width:100%;">Create Account</button>
+  </form>
+  <p style="text-align:center; margin-top:14px; font-size:0.9rem;">
+    Already have an account? <a href="{{ url_for('login') }}" style="color:#0B2545; font-weight:700;">Sign In</a>
+  </p>
+</div>
+{% endblock %}
