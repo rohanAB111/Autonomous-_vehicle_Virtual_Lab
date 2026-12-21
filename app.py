@@ -1,6 +1,7 @@
 import csv
 import io
 import os
+import traceback
 from functools import wraps
 from flask import Flask, render_template, request, redirect, url_for, session, flash, Response, jsonify
 from dotenv import load_dotenv
@@ -51,6 +52,34 @@ def login():
             return redirect(url_for("dashboard_redirect"))
         flash("Invalid username or password.", "danger")
     return render_template("login.html", db_mode="Supabase" if db.USE_SUPABASE else "Local SQLite")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip().lower()
+        full_name = request.form.get("full_name", "").strip()
+        roll_no = request.form.get("roll_no", "").strip()
+        department = request.form.get("department", "EXTC").strip() or "EXTC"
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not username or not full_name or not password:
+            flash("Please fill in all required fields.", "danger")
+        elif len(password) < 6:
+            flash("Password must be at least 6 characters long.", "danger")
+        elif password != confirm_password:
+            flash("Passwords do not match.", "danger")
+        elif db.get_user(username):
+            flash(f"Username '{username}' is already taken. Please choose another.", "danger")
+        else:
+            try:
+                db.create_user(username, full_name, "student", department, roll_no, password)
+                flash("Student account created successfully! Please sign in.", "success")
+                return redirect(url_for("login"))
+            except Exception as e:
+                flash(f"Could not create account: {e}", "danger")
+    return render_template("register.html")
 
 
 @app.route("/logout")
@@ -107,58 +136,70 @@ def api_complete_mission():
 @app.route("/module/<int:module_id>", methods=["GET", "POST"])
 @login_required(roles=["student", "faculty", "admin"])
 def module_view(module_id):
-    modules = db.get_modules()
-    module = next((m for m in modules if m["module_id"] == module_id), None)
-    if not module:
-        flash("Module not found.", "danger")
+    try:
+        modules = db.get_modules()
+        module = next((m for m in modules if int(m["module_id"]) == int(module_id)), None)
+        if not module:
+            flash("Module not found.", "danger")
+            return redirect(url_for("student_dashboard"))
+        if not module.get("is_unlocked", True) and session.get("role") == "student":
+            flash("This module is currently locked by faculty/admin.", "warning")
+            return redirect(url_for("student_dashboard"))
+
+        quiz_session_key = f"qstate_{module_id}"
+        quiz_result = None
+
+        if request.method == "POST":
+            action = request.form.get("action")
+            if action == "submit_quiz":
+                compact_state = session.get(quiz_session_key)
+                if not compact_state:
+                    flash("Quiz session refreshed. Please answer the 5 questions.", "warning")
+                    return redirect(url_for("module_view", module_id=module_id))
+
+                shuffled_quiz = quiz_engine.hydrate_quiz(module_id, compact_state)
+                result, err = quiz_engine.grade_quiz(shuffled_quiz, request.form)
+                if err:
+                    flash(err, "danger")
+                else:
+                    xp_gain = db.save_quiz_attempt(
+                        session["username"], module_id, result["score"], result["total"], result["passed"], result["details"]
+                    )
+                    result["xp_gain"] = xp_gain
+                    quiz_result = result
+                    session.pop(quiz_session_key, None)
+
+            elif action == "submit_reflection":
+                takeaway = request.form.get("key_takeaway", "").strip()
+                tradeoff = request.form.get("engineering_tradeoff", "").strip()
+                doubt = request.form.get("remaining_doubt", "").strip()
+                if not takeaway or not tradeoff:
+                    flash("Please fill in both Key Takeaway and Engineering Trade-off.", "danger")
+                else:
+                    db.save_reflection(session["username"], module_id, takeaway, tradeoff, doubt)
+                    flash("Learning reflection saved! (+30 XP)", "success")
+                    return redirect(url_for("module_view", module_id=module_id))
+
+        if quiz_session_key not in session:
+            # Keep only current module's compact quiz state in session cookie
+            for k in list(session.keys()):
+                if k.startswith("qstate_") or k.startswith("quiz_mod_"):
+                    session.pop(k, None)
+            session[quiz_session_key] = quiz_engine.generate_compact_quiz_state(module_id)
+
+        hydrated_quiz = quiz_engine.hydrate_quiz(module_id, session.get(quiz_session_key, []))
+
+        return render_template(
+            "module_view.html",
+            module=module,
+            quiz=hydrated_quiz,
+            quiz_result=quiz_result,
+            sim_template=f"simulators/mod{module_id}.html",
+        )
+    except Exception as e:
+        traceback.print_exc()
+        flash(f"Error loading Module {module_id}: {e}", "danger")
         return redirect(url_for("student_dashboard"))
-    if not module["is_unlocked"] and session.get("role") == "student":
-        flash("This module is currently locked by faculty/admin.", "warning")
-        return redirect(url_for("student_dashboard"))
-
-    quiz_session_key = f"quiz_mod_{module_id}"
-    quiz_result = None
-
-    if request.method == "POST":
-        action = request.form.get("action")
-        if action == "submit_quiz":
-            shuffled_quiz = session.get(quiz_session_key)
-            if not shuffled_quiz:
-                flash("Quiz session refreshed. Please answer the 5 questions.", "warning")
-                return redirect(url_for("module_view", module_id=module_id))
-
-            result, err = quiz_engine.grade_quiz(shuffled_quiz, request.form)
-            if err:
-                flash(err, "danger")
-            else:
-                xp_gain = db.save_quiz_attempt(
-                    session["username"], module_id, result["score"], result["total"], result["passed"], result["details"]
-                )
-                result["xp_gain"] = xp_gain
-                quiz_result = result
-                session.pop(quiz_session_key, None)
-
-        elif action == "submit_reflection":
-            takeaway = request.form.get("key_takeaway", "").strip()
-            tradeoff = request.form.get("engineering_tradeoff", "").strip()
-            doubt = request.form.get("remaining_doubt", "").strip()
-            if not takeaway or not tradeoff:
-                flash("Please fill in both Key Takeaway and Engineering Trade-off.", "danger")
-            else:
-                db.save_reflection(session["username"], module_id, takeaway, tradeoff, doubt)
-                flash("Learning reflection saved! (+30 XP)", "success")
-                return redirect(url_for("module_view", module_id=module_id))
-
-    if quiz_session_key not in session:
-        session[quiz_session_key] = quiz_engine.generate_shuffled_quiz(module_id)
-
-    return render_template(
-        "module_view.html",
-        module=module,
-        quiz=session.get(quiz_session_key, []),
-        quiz_result=quiz_result,
-        sim_template=f"simulators/mod{module_id}.html",
-    )
 
 
 @app.route("/faculty")

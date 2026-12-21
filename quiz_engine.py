@@ -385,3 +385,34 @@ def grade_quiz(shuffled_quiz: list, form_data: dict):
         })
     passed = score >= 3
     return {"score": score, "total": len(shuffled_quiz), "passed": passed, "details": results}, None
+
+def generate_compact_quiz_state(module_id: int):
+    """Stores only question IDs and shuffled option indices (~120 bytes in cookie)."""
+    bank = QUIZ_BANK.get(module_id, [])
+    if not bank:
+        return []
+    selected = random.sample(bank, min(5, len(bank)))
+    state = []
+    for q in selected:
+        order = list(range(len(q["options"])))
+        random.shuffle(order)
+        state.append({"id": q["id"], "order": order})
+    return state
+
+
+def hydrate_quiz(module_id: int, compact_state: list):
+    """Reconstructs full quiz questions + shuffled options from compact session state."""
+    bank_map = {q["id"]: q for q in QUIZ_BANK.get(module_id, [])}
+    hydrated = []
+    for item in compact_state:
+        q = bank_map.get(item["id"])
+        if not q:
+            continue
+        opts = [q["options"][i] for i in item["order"]]
+        hydrated.append({
+            "id": q["id"],
+            "question": q["question"],
+            "options": opts,
+            "answer": q["answer"],
+        })
+    return hydrated

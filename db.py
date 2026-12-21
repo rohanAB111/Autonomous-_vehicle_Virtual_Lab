@@ -177,13 +177,16 @@ def log_mission_completion(username: str, module_id: int, score_metric: str = "C
     # Check if already completed to avoid infinite XP farming
     already = False
     if USE_SUPABASE:
-        res = supabase.table("av_mission_logs").select("id").eq("username", username).eq("module_id", module_id).execute()
-        already = bool(res.data)
-        supabase.table("av_mission_logs").insert({
-            "username": username,
-            "module_id": module_id,
-            "score_metric": score_metric,
-        }).execute()
+        try:
+            res = supabase.table("av_mission_logs").select("id").eq("username", username).eq("module_id", module_id).execute()
+            already = bool(res.data)
+            supabase.table("av_mission_logs").insert({
+                "username": username,
+                "module_id": module_id,
+                "score_metric": score_metric,
+            }).execute()
+        except Exception:
+            already = False
     else:
         conn = _sqlite_conn()
         row = conn.execute("SELECT id FROM av_mission_logs WHERE username = ? AND module_id = ?", (username, module_id)).fetchone()
@@ -247,7 +250,11 @@ def get_student_progress(username: str):
     if USE_SUPABASE:
         attempts = supabase.table("av_quiz_attempts").select("*").eq("username", username).order("attempted_at", desc=True).execute().data or []
         reflections = supabase.table("av_reflections").select("*").eq("username", username).order("submitted_at", desc=True).execute().data or []
-        missions = supabase.table("av_mission_logs").select("module_id").eq("username", username).execute().data or []
+        missions = []
+        try:
+            missions = supabase.table("av_mission_logs").select("module_id").eq("username", username).execute().data or []
+        except Exception:
+            missions = []
     else:
         conn = _sqlite_conn()
         attempts = [dict(r) for r in conn.execute("SELECT * FROM av_quiz_attempts WHERE username = ? ORDER BY id DESC", (username,)).fetchall()]
